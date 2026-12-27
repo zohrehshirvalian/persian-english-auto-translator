@@ -12,7 +12,7 @@ from pathlib import Path
 
 from translator import PersianEnglishTranslator
 from markdown_utils import translate_markdown
-from cache import TranslationCache
+from translation_cache import TranslationCache
 
 
 def main():
