@@ -1,0 +1,65 @@
+
+name: Translation Engine Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Check Python syntax
+        run: python -m compileall main.py translator.py markdown_utils.py translation_cache.py
+
+      - name: Create sample document
+        run: |
+          printf '# سلام دنیا\n\nاین یک متن آزمایشی است.\n' > sample-fa.md
+
+      - name: Test translation engine
+        run: python main.py sample-fa.md sample-en.md
+
+      - name: Validate translation output
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          text = Path("sample-en.md").read_text(encoding="utf-8")
+
+          assert text.strip(), "Empty translation"
+          assert text.startswith("# "), "Markdown heading lost"
+          assert not re.search(r"[\u0600-\u06FF]", text), "Untranslated Persian text"
+
+          print(text)
+          print("Translation smoke test passed!")
+          PY
+
+      - name: Test cached translation
+        run: |
+          python main.py sample-fa.md cached-en.md
+          diff sample-en.md cached-en.md
+
+      - name: Upload translation result
+        uses: actions/upload-artifact@v4
+        with:
+          name: translation-test-result
+          path: sample-en.md
